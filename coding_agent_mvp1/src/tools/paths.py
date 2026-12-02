@@ -23,7 +23,7 @@ def is_blocked_path(path:str)-> bool:
     normalized   = normalize_path(path)
     return any(fnmatch(normalized,pattern) for pattern in BLOCKED_PATH_PATTERNS)
 
-def resolve_work_path(path:str) -> str:
+def resolve_work_path(path:str):
     work_dir = get_work_dir()
     work_dir.mkdir(parents=True,exit_ok=True)
     candidate = (work_dir / path).resolve()
