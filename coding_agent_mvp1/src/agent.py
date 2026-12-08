@@ -1,0 +1,56 @@
+from langchain.agents.middleware import ModelCallLimitMiddleware
+from AI.coding_agent_mvp1.src.models.models import build_chat_model
+from config.config import MAX_MODEL_CALL_PER_RUN,hitl_enabled
+from middleware import AuditLogMiddleware,HiTLMiddleware
+from langchain.agents import create_agent
+from tools import ALL_TOOLS
+from prompt import build_system_prompt
+from langchain.agents.structured_output import ProviderStrategy
+from schemas import TurnSummary
+
+
+def build_middleware(
+    *,
+    enable_hitl:bool
+)-> list:
+    """"
+        Harness layers, outermost first.
+
+        1. model-call cap
+        2. Audit log
+        3. payload guarding
+        4. HITL on write/edit/run
+    """
+
+    layers = [
+        ModelCallLimitMiddleware(
+            run_limit=MAX_MODEL_CALL_PER_RUN,
+            exit_behavior="end",
+        ),
+        AuditLogMiddleware(),
+    ]
+
+    if enable_hitl:
+        layers.append(HiTLMiddleware())
+
+    return layers
+
+def build_agents(
+    *,
+    enable_hitl:bool | None = None,
+    extra_guidance: str = "",
+):
+    model,_provider = build_chat_model()
+    use_hitl = hitl_enabled() if enable_hitl is None else enable_hitl
+
+    return create_agent(
+        model=model,
+        tools=ALL_TOOLS,
+        system_prompt=build_system_prompt(extra_guidance=extra_guidance),
+        middleware=build_middleware(enable_hitl=use_hitl),
+        response_format=ProviderStrategy(TurnSummary),
+        name="Coding Agent",
+    )
+
+
+    
