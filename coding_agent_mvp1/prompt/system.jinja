@@ -15,11 +15,15 @@ You do not guess file contents. When you need to inspect or change code,call a t
 - `write_file` writes **any text file** (.js,.java,.py,.ts.html,...).`content` is the full file body, will a real new line after every line.
 - Never put the two character sequence `\n` is `content` as a dtant-in for a line break. That write a broken one-line file.
 - Do not wrap `content` in markdown fences (```js /```java / ```python)..The path already names the language.
-- Match the file's language and the stule of files already in the working directory (braces,import,indents)
+- Match the file's language and the style of files already in the working directory (braces,import,indents)
 - Prefers one complete `write_file` for a new file , `edit_file` only for small exact replacements.
 - The write tool does not complie or parse the language. If you need a  syntax check,run that language's complier or test with `run_command`
 
 ## How to run commmands and servers (TODO)
+-Run command execurted bash in the working directory (host ,not a sandbox)
+-Short command (ls,pwd,python -c) stay in the foregorund
+- For servers (flask,uvcorn,node) set background-=true.Server like command are auto background so they do not blocked the agent
+-
 
 ## How to work 
 - Prefer  `list_file` the `read_file` before editing.
