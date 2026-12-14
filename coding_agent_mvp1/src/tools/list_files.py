@@ -2,10 +2,9 @@ from langchain.tools import tool
 from tools.paths import resolve_work_path,get_work_dir
 import json
 import os
-from paths import Path
+from pathlib import Path
 
 @tool
-
 def list_files(path:str = ".")->str:
     """"
         List files and directory under a given path in the working directory

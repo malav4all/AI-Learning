@@ -13,26 +13,51 @@ DEFAULT_TIMEOUT = 30
 
 
 BLOCKED_COMMAND_PATTERN = (
-
+    r"\brm\s+-[^\s]*[rR][^\s]*\s+(?:/|~/?|\$HOME/?|\*)(?:\s|$)",  # rm -rf /  ~  $HOME  *
+    r"\bsudo\b",
+    r"\bmkfs(?:\.\w+)?\b",                                        # format a disk
+    r"\bdd\b.*\bof=/dev/",                                        # write raw to a device
+    r">\s*/dev/(?:sd[a-z]|disk\d|nvme)",                          # redirect onto a disk
+    r":\(\)\s*\{\s*:\|:&\s*\};:",                                 # fork bomb
+    r"\b(?:shutdown|reboot|halt|poweroff)\b",
+    r"\bchmod\s+-R\s+777\s+/",
+    r"\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b",      # curl ... | sh
+    r"\bgit\s+push\b.*(?:--force\b|\s-f\b)",
 )
 
+# Long-running commands that should go to a background job instead of blocking
 SERVER_PATTERN = (
-
+    r"\b(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:start|dev|serve)\b",
+    r"\bnext\s+(?:dev|start)\b",
+    r"\bvite\b(?!\s+build)",
+    r"\buvicorn\b",
+    r"\bgunicorn\b",
+    r"\bhypercorn\b",
+    r"\bflask\s+run\b",
+    r"\bfastapi\s+(?:dev|run)\b",
+    r"\bmanage\.py\s+runserver\b",
+    r"\bpython3?\s+-m\s+http\.server\b",
+    r"\bstreamlit\s+run\b",
+    r"\bdocker(?:\s+compose|-compose)\s+up\b",
+    r"\bcelery\b.*\bworker\b",
 )
 
 
-##Python specific handle pattern 
+## Python-specific handle patterns
+
+# pip install / pip3 install / python -m pip install
 _PIP_PREFIX = re.compile(
-
+    r"^\s*(?:python3?(?:\.\d+)?\s+-m\s+)?pip3?\s+install\b"
 )
 
-
+# python / python3 / python3.12 at the start of a command
 _PYTHON_PREFIX = re.compile(
-    
+    r"^\s*python3?(?:\.\d+)?(?=\s|$)"
 )
 
+# flask ... / python -m flask ...
 _FLASH_PREFIX = re.compile(
-
+    r"^\s*(?:python3?(?:\.\d+)?\s+-m\s+)?flask\b"
 )
 
 

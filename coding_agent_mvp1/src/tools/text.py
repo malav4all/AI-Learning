@@ -1,4 +1,5 @@
-from paths import Path
+from pathlib import Path
+
 _ESCAPE_MAP =(
     ("\\n","\n"),
     ("\\t","\t"),

@@ -8,7 +8,7 @@ load_dotenv()
 
 #Default variables
 PROJECT_PATH = Path(__file__).resolve().parent.parent.parent
-PROMPT_DIR = PROJECT_PATH / "prompts"
+PROMPT_DIR = PROJECT_PATH / "prompt"
 
 DEFAULT_WORK_DOR = PROJECT_PATH / "workspace"
 

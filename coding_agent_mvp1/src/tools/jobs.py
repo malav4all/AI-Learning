@@ -1,5 +1,5 @@
 from typing import Any
-from pydantic import Field,dataclass
+from dataclasses import dataclass, field
 from datetime import UTC,datetime
 import subprocess
 from pathlib import Path
@@ -13,7 +13,7 @@ class BackgroundJob:
     command:str
     started_at:str
     log_path:str
-    proc:Any = Field(default=None,repr=False)
+    proc:Any = field(default=None,repr=False)
 
 
 _JOBS: dict[int, BackgroundJob] = {}

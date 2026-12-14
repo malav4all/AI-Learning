@@ -14,8 +14,7 @@ def read_file(path:str)-> str:
     try:
         file_path = resolve_work_path(path)
     except ValueError as err:
-        raise ValueError(f"Path Escape working directory:{err}")
-
+        return f"Path escape the working directory:{err}"
 
     try:
         return file_path.read_text(encoding="utf-8")

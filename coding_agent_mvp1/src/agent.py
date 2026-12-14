@@ -1,7 +1,9 @@
 from langchain.agents.middleware import ModelCallLimitMiddleware
-from AI.coding_agent_mvp1.src.models.models import build_chat_model
+from models.models import build_chat_model
 from config.config import MAX_MODEL_CALL_PER_RUN,hitl_enabled
-from middleware import AuditLogMiddleware,HiTLMiddleware
+from middleware.audit import AuditMiddleware
+from middleware.hitl import build_hitl_middleware
+from middleware.protection import ProtectionMiddleware
 from langchain.agents import create_agent
 from tools import ALL_TOOLS
 from prompt import build_system_prompt
@@ -29,11 +31,12 @@ def build_middleware(
             run_limit=MAX_MODEL_CALL_PER_RUN,
             exit_behavior="end",
         ),
-        AuditLogMiddleware(),
+        AuditMiddleware(),
+        ProtectionMiddleware()
     ]
 
     if enable_hitl:
-        layers.append(HiTLMiddleware())
+        layers.append(build_hitl_middleware())
 
     return layers
 
