@@ -1,24 +1,37 @@
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 
-def build_hitl_middleware()-> HumanInTheLoopMiddleware:
-    return HumanInTheLoopMiddleware(
-        interrupt_on={
-            "read_file":False,
-            "list_files":False,
-            "list_jobs":False,
-            "stop_job":False,
-            "run_command":{
-                "allowed_decisions":["approve","edit","reject"],
-                "description":"Run a bash command in the current working directory (host machine not a sandbox)"
-            },
-            "write_files":{
-                "allowed_decisions":["approve","edit","reject"],
-                "description":"Write a overwrite a file in disk"
-            },
-            "edit_file":{
-                "allowed_decisions":["approve","edit","reject"],
-                "description":"edit an exitinsing file on disk"
-            }
-        },
-        description_prefix="Coding agent needs your approval to move ahead"
-    )
+from tools import ALL_TOOLS
+
+_DECISIONS = ["approve", "edit", "reject"]
+
+_INTERRUPT_ON = {
+    "read_file": False,
+    "list_files": False,
+    "list_jobs": False,
+    "stop_job": False,
+    "run_command": {
+        "allowed_decisions": _DECISIONS,
+        "description": "Run a bash command on the host machine (not a sandbox)",
+    },
+    "write_file": {
+        "allowed_decisions": _DECISIONS,
+        "description": "Create or overwrite a file on disk",
+    },
+    "edit_file": {
+        "allowed_decisions": _DECISIONS,
+        "description": "Edit an existing file on disk",
+    },
+}
+
+
+def build_hitl_middleware() -> HumanInTheLoopMiddleware:
+    tool_names = {tool.name for tool in ALL_TOOLS}
+    unknown = _INTERRUPT_ON.keys() - tool_names
+    unlisted = tool_names - _INTERRUPT_ON.keys()
+    if unknown or unlisted:
+        raise ValueError(
+            f"HITL config mismatch. Unknown tools: {sorted(unknown)}; "
+            f"tools with no approval rule: {sorted(unlisted)}"
+        )
+
+    return HumanInTheLoopMiddleware(interrupt_on=_INTERRUPT_ON)

@@ -62,8 +62,18 @@ def deny_reason(tool_name:str,arguments:dict[str,Any])-> str | None:
 
 
 class ProtectionMiddleware(AgentMiddleware):
-    """Short Circuit tool call that target secret or dangrous payloads."""
+    """Short-circuit tool calls that target secrets or dangerous payloads."""
 
-    def wrap_tool_call(self, request:ToolCallRequest, handler:Callable[[ToolCallRequest],ToolMessage|Command])-> ToolMessage | Command:
-        name = request.tool_call.get("name",""),
-        arguments = request.tool_call.get('args',"")
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command],
+    ) -> ToolMessage | Command:
+        name = request.tool_call.get("name", "")
+        arguments = request.tool_call.get("args") or {}
+
+        reason = deny_reason(name, arguments)
+        if reason is not None:
+            return _tool_message(request, reason)
+
+        return handler(request)

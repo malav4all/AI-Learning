@@ -1,6 +1,7 @@
 import re
 import os
 import shlex
+import signal
 import sys
 import subprocess
 from tools.jobs import now_iso,register,BackgroundJob,read_log_tail,stop_pid,all_jobs,is_alive
@@ -77,6 +78,9 @@ def deny_command(command:str)-> str|None:
 
 
 def looks_live_server(command:str) -> bool:
+    # "pip install uvicorn" mentions a server but does not start one
+    if _PIP_PREFIX.match(command):
+        return False
     return any(re.search(pattern,command) for pattern in SERVER_PATTERN) 
 
 
@@ -85,7 +89,7 @@ def rewrite_command(command:str)-> str:
     stripped = command.strip()
 
     if _PIP_PREFIX.match(stripped):
-        return _PIP_PREFIX.sub(f"{exe} - pip",stripped,count=1)
+        return _PIP_PREFIX.sub(f"uv pip install --python {exe}",stripped,count=1)
 
     if _PYTHON_PREFIX.match(stripped):
         return _PYTHON_PREFIX.sub(exe,stripped,count=1)
@@ -97,40 +101,50 @@ def rewrite_command(command:str)-> str:
 def _clip(text:str) -> str:
     if len(text) <= MAX_OUTPUT_CHARS:
         return text
-    return text[:MAX_OUTPUT_CHARS] + "\n....(truncated)"
+    # Keep the start and the end: errors are usually on the last lines
+    half = MAX_OUTPUT_CHARS // 2
+    return text[:half] + "\n....(truncated)....\n" + text[-half:]
 
 def _run_forground(command:str,timeout:int)-> str:
     cwd = get_work_dir()
     cwd.mkdir(parents=True,exist_ok=True)
     env = os.environ.copy()
     env.setdefault("PYTHONUNBUFFERED","1")
+    proc = subprocess.Popen(
+        ["/bin/bash","-lc",command],
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,   # never read from the chat's own input
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        start_new_session=True,     # own process group, so children can be killed too
+    )
     try:
-        completed = subprocess.run(
-            ["/bin/bash","-lc",command],
-            cwd=cwd,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout
-        )
-    except subprocess.TimeoutExpired as err:
-        stdout = (err.stdout or "") + (err.stderr or "")
+        stdout,stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid,signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        stdout,stderr = proc.communicate()
         return (
-            f"Timed out after {timeout}s (process killed)."
-            "If this is a server,rerun with background=true."
-            f"{_clip(str(stdout))}"
+            f"Timed out after {timeout}s (process killed). "
+            "If this is a server, rerun with background=true.\n"
+            f"{_clip(stdout + stderr)}"
         )
 
-    #Command Completed Successfully
+    # Command finished (check exit_code for success)
     chunks = []
-    if completed.stdout:
-        chunks.append(completed.stdout.strip())
-    if completed.stderr:
-        chunks.append(completed.stderr.rstrip())
+    if stdout.strip():
+        chunks.append(stdout.rstrip())
+    if stderr.strip():
+        chunks.append(stderr.rstrip())
 
 
     body = "\n".join(chunks) if chunks else "No Output"
-    return f"exit_code={completed.returncode}\ncwd={cwd}\n{_clip(body)}"
+    return f"exit_code={proc.returncode}\ncwd={cwd}\n{_clip(body)}"
 
 
 
@@ -151,6 +165,7 @@ def _run_background(command:str)-> str:
             ["/bin/bash","-lc",command],
             cwd=cwd,
             env=env,
+            stdin=subprocess.DEVNULL,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             start_new_session=True
@@ -158,13 +173,15 @@ def _run_background(command:str)-> str:
     finally:
         log_file.close()
 
-    log_path = log_dir /f"{proc.pid}.log"
+    # The process keeps writing to the same file after the rename
+    log_path = log_dir / f"{proc.pid}.log"
+    tmp_log.rename(log_path)
     register(
         BackgroundJob(
             pid=proc.pid,
             command=command,
             log_path=log_path,
-            # started_at:now_iso(),
+            started_at=now_iso(),
             proc=proc,
         )
     )
@@ -174,16 +191,15 @@ def _run_background(command:str)-> str:
     if proc.poll() is not None:
         stop_pid(proc.pid)
         return(
-            f"background command exitted imdetailly (pid={proc.pid})"
+            f"Background command exited immediately (pid={proc.pid}) "
             f"exit_code={proc.returncode}.\n{_clip(tail)}"
         )
 
     #if the process is still running
 
-    urls = re.findall(r"https?://[\s]+",tail)
-    url_line = f"Open in the browser :{urls[0]}" if urls else (
-        "no url in the log_yet - Try http://127.0.0.1:3000"
-        "and check list_jobs if it is blank.\n"
+    urls = re.findall(r"https?://[^\s)]+",tail)
+    url_line = f"Open in the browser: {urls[0]}" if urls else (
+        "No URL in the log yet. Check list_jobs in a moment."
     ) 
 
     return (
@@ -191,7 +207,7 @@ def _run_background(command:str)-> str:
         f"Started background job (pid={proc.pid}).\n"
         f"Log:{log_path}\n"
         f"cwd={cwd}\n"
-        f"-----------------Output so far--------------\n {_clip(tail)} or 'No Output yet.'"
+        f"-----------------Output so far--------------\n {_clip(tail) or 'No output yet.'}"
     )
 
 
@@ -223,12 +239,13 @@ def run_command(command:str,background:bool=False,timeout_seconds:int =0)-> str:
 
     timeout = timeout_seconds if timeout_seconds > 0 else DEFAULT_TIMEOUT
 
+    background = background or looks_live_server(command)
     command  = rewrite_command(command)
 
     if background:
         return _run_background(command)
     else:
-        return _run_forground(command)
+        return _run_forground(command,timeout)
 
 
 @tool
@@ -254,5 +271,4 @@ def list_jobs()-> str:
             lines.append(tail.rstrip())
             lines.append("---------------------------------")
 
-        return "\n".join(lines)
-
+    return "\n".join(lines)

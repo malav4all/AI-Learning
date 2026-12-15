@@ -56,7 +56,7 @@ def build_agents(
         middleware=build_middleware(enable_hitl=use_hitl),
         response_format=ProviderStrategy(TurnSummary),
         checkpointer=checkpointer  or make_checkpointer(),
-        name="Coding Agent",
+        name="coding_agent",
     )
 
 

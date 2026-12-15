@@ -8,20 +8,22 @@ def user_input(text:str)->dict[str,str]:
         "content":text
     }
 
-def last_ai_text(messages:list[Any])-> str:
-    for message in reversed[Any](messages):
-        if not isinstance(message,AIMessage):
+def last_ai_text(messages: list[Any]) -> str:
+    for message in reversed(messages):
+        if not isinstance(message, AIMessage):
             continue
-        if getattr(messages,"tool_calls",None):
+        if message.tool_calls:
             continue
         content = message.content
-        if isinstance(content,str):
+        if isinstance(content, str):
             return content
-        if isinstance(content,list):
-            parts  = [
-                block.get("text","") for block in content if isinstance(block,dict) and block.get("type") == "text"
+        if isinstance(content, list):
+            parts = [
+                block.get("text", "")
+                for block in content
+                if isinstance(block, dict) and block.get("type") == "text"
             ]
-            return "\n".join(part  for part in parts if parts)
+            return "\n".join(part for part in parts if part)
     return ""
 
 
